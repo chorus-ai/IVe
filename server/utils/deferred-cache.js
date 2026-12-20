@@ -34,6 +34,11 @@
 const { getCached, setCached, deleteCached } = require("./cache");
 
 const inFlight = new Map(); // key -> Promise<result>
+// Outcomes of runs that went past their window, kept in this process for a
+// while so GET /api/status/:key can answer even when Redis is down or the
+// query failed (a failure is never cached in Redis). key -> { at, result } | { at, error }
+const settled = new Map();
+const SETTLED_TTL_MS = 10 * 60 * 1000;
 const MARKER_TTL_SECONDS = 30; // self-expiring safety net if a background run never reports back
 const SLOW_TTL_SECONDS = 86400; // 24h — slow results are worth keeping, but not forever
 
@@ -56,11 +61,15 @@ async function runDeferred(key, fn, { timeoutMs, ttlSeconds }) {
       .then((result) => {
         const wasSlow = Date.now() - startedAt > timeoutMs;
         setCached(key, result, wasSlow ? SLOW_TTL_SECONDS : ttlSeconds);
-        if (wasSlow) deleteCached(`${key}:processing`);
+        if (wasSlow) {
+          deleteCached(`${key}:processing`);
+          remember(key, { result });
+        }
         return result;
       })
       .catch((err) => {
         deleteCached(`${key}:processing`); // don't leave a stale marker behind on failure
+        if (Date.now() - startedAt > timeoutMs) remember(key, { error: err.message });
         console.error(`[deferred] query failed for ${key}`, err.message);
         throw err;
       })
@@ -79,4 +88,22 @@ async function runDeferred(key, fn, { timeoutMs, ttlSeconds }) {
   return { status: "completed", result: raced, fromCache: false };
 }
 
-module.exports = { runDeferred };
+function remember(key, outcome) {
+  const now = Date.now();
+  for (const [k, v] of settled) if (now - v.at > SETTLED_TTL_MS) settled.delete(k);
+  settled.set(key, { at: now, ...outcome });
+}
+
+// This process's view of a deferred key, for the status endpoint:
+//   { status: "processing" } | { status: "completed", result } | { status: "failed", error } | null
+function localStatus(key) {
+  if (inFlight.has(key)) return { status: "processing" };
+  const s = settled.get(key);
+  if (!s || Date.now() - s.at > SETTLED_TTL_MS) return null;
+  return s.error !== undefined ? { status: "failed", error: s.error } : { status: "completed", result: s.result };
+}
+
+// Drops this process's remembered outcome (the status endpoint's purge).
+const forget = (key) => settled.delete(key);
+
+module.exports = { runDeferred, localStatus, forget };

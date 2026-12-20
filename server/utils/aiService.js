@@ -97,8 +97,10 @@ exports.extractImageText = async (buffer, filename, mimetype) => {
   }
 };
 
-exports.detectPhi = (text, confidenceFloor) =>
-  post("/detect-phi", { text, confidence_floor: confidenceFloor }, "detect-phi");
+// `provider` picks the detector for this request (hybrid, deid-roberta,
+// clinicalbert, philter, regex); omitted, ai-service uses PHI_PROVIDER.
+exports.detectPhi = (text, confidenceFloor, provider) =>
+  post("/detect-phi", { text, confidence_floor: confidenceFloor, provider }, "detect-phi");
 
 exports.extractConcepts = (text, documentId) =>
   post("/extract-concepts", { text, document_id: documentId }, "extract-concepts");

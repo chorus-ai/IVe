@@ -91,5 +91,12 @@ module.exports = {
   orthancUsername: process.env.ORTHANC_USERNAME,
   orthancPassword: process.env.ORTHANC_PASSWORD,
   orthancTimeoutMs: Number(process.env.ORTHANC_TIMEOUT_MS || 30000),
+  // IVe agent (features/ive/services/agent.js). The model plans OMOP queries
+  // from endpoint schemas and vocabulary lookups only; query results never
+  // reach it. Unset key => POST /api/ive/agent returns 503.
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY,
+  iveAgentModel: process.env.IVE_AGENT_MODEL || "claude-sonnet-5-5",
+  // Questions per user per UTC day; 0 = no cap.
+  iveAgentDailyLimit: Number(process.env.IVE_AGENT_DAILY_LIMIT ?? 100),
   selectDb,
 };
