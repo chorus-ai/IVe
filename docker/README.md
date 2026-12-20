@@ -95,6 +95,7 @@ Everything lives in `.env`; `.env.example` documents each variable.
 | Redis cache | `REDIS_HOST` / `REDIS_PORT`. Optional — if unreachable, caching is off and everything else works. Host/port only: no password or TLS. |
 | DICOM / imaging | `ORTHANC_URL` (+ credentials). Without it the imaging pages return 503. |
 | DICOM PHI scan | `AI_SERVICE_URL` and `INTERNAL_SERVICE_TOKEN`. Without them only that endpoint returns 503. |
+| Agent page | `ANTHROPIC_API_KEY` (model: `IVE_AGENT_MODEL`). The model plans queries from the database structure and vocabulary only; results are fetched by the browser and never sent to it. Without a key, only the agent returns 503. Each user gets `IVE_AGENT_DAILY_LIMIT` questions per UTC day (default 100); token usage per question is logged, and IVe admins can see totals at `/api/ive/agent/usage/summary`. Cost in dollars is in the Anthropic Console. |
 | GitHub / Azure login | the OAuth block. Blank = local accounts only. |
 
 `host.docker.internal` reaches services on the machine running Docker.
