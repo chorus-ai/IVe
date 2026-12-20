@@ -2,342 +2,149 @@
 description: IVe — Integrated Viewer
 ---
 
-# Overview
+# IVe — Integrated Viewer
 
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**IVe is a clinical research workspace for the OMOP Common Data Model.** It's built for the CHoRUS project so researchers can search standardized clinical vocabularies, build and inspect retrospective patient cohorts, and explore a single patient's full record — structured EHR data (OMOP), extracted concepts from clinical notes, physiological vital signs/alarms/waveforms, and imaging — all in one place, plus chat with a clinical AI agent to query the data conversationally.
+IVe is a clinical research workspace for the OMOP Common Data Model, built for the CHoRUS project. Search clinical vocabularies, build patient cohorts, explore a patient's full record (EHR data, note concepts, waveforms, imaging) and ask questions in plain language through an AI agent.
 
-![IVe search landing page](.gitbook/assets/01-search.png)
+![IVe search page](.gitbook/assets/01-search.png)
 
-> \[!IMPORTANT] **Development is currently happening in the internal monorepo**, on the **`develop`** branch:
->
-> 👉 **https://github.com/chorus-ai/chorus-apps-internal/tree/develop**
->
-> IVe is built there as one app within the CHoRUS apps suite (under `client/src/apps/ive/`). Once a containerized release is ready, we will update this repository with the published packages.
+## Quick start (Docker)
 
-### What you can do in IVe
+**You need:** Git, and Docker with Compose v2 (Docker Desktop, or Colima on macOS).
 
-|                             |                                                                                                                                                    |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🔎 **Search**               | Start from a clinical concept (e.g. "diabetes", "metformin") and jump straight to the OMOP table it lives in — no need to already know the schema. |
-| 🧑‍🤝‍🧑 **Cohort**         | Browse predefined patient cohorts and drill into each member's record.                                                                             |
-| 🧩 **Workspace**            | Build a custom dashboard from reusable widgets (demographics, timelines, lab trends, charts) and save it for later.                                |
-| 🔗 **Endpoints**            | Save any filtered OMOP query as a reusable, shareable endpoint.                                                                                    |
-| 💬 **Agent**                | Ask questions about the data in plain language and get an answer plus the underlying query.                                                        |
-| 🫀 **Person & Visit views** | Drill into any patient or encounter and see everything recorded for it, including multi-channel waveform traces (ECG, plethysmogram, respiration). |
+### 1. Fork and clone
 
-See the [App Pages](./#app-pages) section below for a full page-by-page tour, or start at [SUMMARY.md](SUMMARY.md) for the GitBook table of contents.
-
-Project background: development takes place first at Emory University using an Emory-equivalent local dataset, in parallel with the CHoRUS data platform build-out and data acquisition at other sites. Alpha and beta versions are shared with at least one additional CHoRUS site for testing, with frequent demos to gather feedback from the whole CHoRUS team.
-
-### Table of Contents
-
-* [What you can do in IVe](./#what-you-can-do-in-ive)
-* [Installation](./#installation)
-* [Usage](./#usage)
-* [App Pages](./#app-pages)
-* [Developer Guides](./#developer-guides)
-* [Features](./#features)
-* [Tasks](./#tasks)
-* [Contributing](./#contributing)
-* [License](./#license)
-* [Acknowledgements](./#acknowledgements)
-* [Contact](./#contact)
-
-### Installation
-
-> Development currently happens in the monorepo — clone it and check out the `develop` branch. A containerized release will be published here once ready.
+To contribute, click **Fork** at the top of this page, then clone your fork:
 
 ```bash
-# Clone the active development repository
-git clone https://github.com/chorus-ai/chorus-apps-internal.git
-cd chorus-apps-internal
-git checkout develop
-
-# Install client dependencies
-cd client
-npm install
+git clone https://github.com/<your-username>/IVe.git
+cd IVe
+git remote add upstream https://github.com/chorus-ai/IVe.git
 ```
 
-### Usage
-
-The frontend is a React app built with [Vite](https://vitejs.dev/); the backend is an Express server. Run them in two terminals.
+To just run IVe, clone this repository directly:
 
 ```bash
-# Server (from server/) — Express on port 8080
+git clone https://github.com/chorus-ai/IVe.git
+cd IVe
+```
+
+### 2. Configure `.env`
+
+```bash
+cp .env.example .env
+openssl rand -hex 32          # paste the output as JWT_SECRET in .env
+```
+
+Only `JWT_SECRET` is required; everything else has a working default.
+
+| Variable | Default | Set it when |
+|---|---|---|
+| `JWT_SECRET` | *(empty)* | **Always.** Signs login tokens. |
+| `WEB_PORT` | `8080` | Port 8080 is taken. |
+| `APP_HOST` | `https://ive.example.org` | Deploying on a server: its public URL. |
+| `APP_DB_*`, `OMOP_DB_*` | SQLite files in `server/data/` | Using Postgres (see the commented block in `.env.example`). |
+| `ANTHROPIC_API_KEY` | *(empty: agent off)* | Enabling the Agent page. |
+| `REDIS_HOST`, `REDIS_PORT` | `host.docker.internal:6379` | Optional query cache; IVe works without it. |
+| `ORTHANC_URL` | `http://host.docker.internal:8042` | Enabling the imaging pages (DICOM). |
+| `GITHUB_CLIENT_*`, `AZURE_*` | *(empty)* | Enabling GitHub or Azure sign-in. |
+
+Each variable is explained in [`.env.example`](.env.example).
+
+### 3. Run
+
+```bash
+mkdir -p server/data          # create it yourself; see note below
+docker compose up -d --build
+```
+
+Create `server/data` before the first run. If Docker creates it, it is owned by root and the server cannot write its database (`SQLITE_CANTOPEN` in the log). On Linux, if your user id is not 1000, also run `sudo chown 1000 server/data`.
+
+### 4. Seed the first admin
+
+A new database has no users. Create an admin:
+
+```bash
+docker compose exec -e IVE_ADMIN_PASSWORD='choose-a-password' api \
+  node /srv/seed.js --username admin --email admin@example.org
+```
+
+Safe to re-run: it keeps existing data, re-grants admin, and changes the password only when you pass one.
+
+### 5. Open
+
+Go to <http://localhost:8080> and sign in as `admin`.
+
+## Your data
+
+IVe ships no data. Put your files in `server/data/` **before** `docker compose up`:
+
+| File | Contents |
+|---|---|
+| `omop.sqlite3` | Your OMOP CDM database (or point `OMOP_DB_*` at Postgres) |
+| `waveforms/` | WFDB waveform records (optional) |
+| `app.sqlite3` | Users and layouts; created automatically |
+
+Never commit real patient data. `server/data/` is gitignored.
+
+## Everyday commands
+
+```bash
+docker compose logs -f api       # server log
+docker compose up -d             # apply .env changes
+docker compose up -d --build     # after pulling new code
+docker compose down              # stop (data in server/data is kept)
+git pull upstream main           # update your fork from this repository
+```
+
+## Local development (without Docker)
+
+For changing the code. Needs Node 20+, and Python 3 for waveforms.
+
+```bash
+# terminal 1: server on :8080
 cd server
+cp .env.example .env     # then edit it as shown below
 npm install
 npm start
-```
 
-```bash
-# Client (from client/) — Vite dev server on port 5173, proxies /api → localhost:8080
+# terminal 2: client on :5173 (proxies /api to :8080)
 cd client
+npm install
 npm run dev
 ```
 
-Other client scripts (run from `client/`):
+Minimum `server/.env` for local development, reusing the Docker database files:
 
 ```bash
-npm run build     # Production build to dist/
-npm run preview   # Preview the production build locally
-npm run lint      # ESLint
+JWT_SECRET=<output of openssl rand -hex 32>
+FEATURES=ive,omop,vocab,dicom,waveform
+APP_DB_DIALECT=sqlite
+APP_DB_STORAGE=data/app.sqlite3
+OMOP_DB_DIALECT=sqlite
+OMOP_DB_STORAGE=data/omop.sqlite3
+BUCKET_PATH=data
 ```
 
-### App Pages
+The seed script runs in the Docker image, so seed the admin with Docker once (step 4); the local server then uses the same `server/data/app.sqlite3`. Don't run both servers on the same files at the same time.
 
-Multi-page reference docs are structured for GitBook, starting at [SUMMARY.md](SUMMARY.md). This section documents IVe page by page: what each page does and what the user sees. A typical user moves through IVe in roughly this order:
+## Documentation
 
-| #  | Page                                         |
-| -- | --------------------------------------------- |
-| 1  | [Search (Landing)](docs/search.md)           |
-| 2  | [Cohort](docs/cohort.md)                     |
-| 3  | [Workspace](docs/workspace.md)               |
-| 4  | [Endpoints](docs/endpoints.md)               |
-| 5  | [Agent](docs/agent.md)                       |
-| 6  | [Clinical Tables](docs/clinical-tables.md)   |
-| 6a | [Waveform Viewer](docs/waveform.md)          |
-| 6b | [DICOM Viewer](docs/dicom.md) (coming soon)  |
-| 7  | [Person Data View](docs/person.md)           |
-| 8  | [Visit Data View](docs/visit.md)             |
+- **Pages:** [Search](docs/search.md) · [Cohort](docs/cohort.md) · [Workspace](docs/workspace.md) · [Endpoints](docs/endpoints.md) · [Agent](docs/agent.md) · [Clinical Tables](docs/clinical-tables.md) · [Waveform](docs/waveform.md) · [DICOM](docs/dicom.md) · [Person](docs/person.md) · [Visit](docs/visit.md)
+- **Developers:** [Widgets](docs/widgets.md) · [Layouts](docs/layouts.md)
+- **Deployment:** [Docker details](docker/README.md) (Postgres, HTTPS, Redis, Orthanc, backups)
 
-### Developer Guides
+## Contributing
 
-* [Widgets](docs/widgets.md) — how the dashboard widget system is structured, and how to build and register a new widget.
-* [Layouts](docs/layouts.md) — how dashboard layouts are stored, edited in the Workspace, and hosted read-only on other pages (e.g. the Person/Visit views).
+Pull requests go to `main`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### DB Schema
+## License
 
-### Features
+[MIT](LICENSE)
 
-Based on the provided description, here's a breakdown of the features for the integrated viewer (IVe):
+## Contact
 
-1. **Data Visualization:**
-   * Support for visualizing structured EHR (OMOP) data.
-   * Display of extracted concepts from clinical notes.
-   * Visualization of physiological vital signs, alarms, and waveform data.
-   * Image data viewer with zoom, pan, and other interactive features.
-2. **Interrogation Tools:**
-   * Search and filter functionality to quickly locate specific data points or trends.
-   * Interactive tools to probe and analyze the displayed data.
-   * Annotation and note-taking capabilities for users to mark important findings
-   * Share finginds with other users
-3. **Widget Development:**
-   * Support for widget layout configuration management.
-   * Independent development modules to allow parallel work on different features.
-4. **Local Dataset Integration:**
-   * Ability to integrate and work with an equivalent local dataset from Emory University.
-   * Compatibility with the CHoRUS data platform and other datasets.
-5. **Version Releases:**
-   * Alpha and beta version releases for preliminary testing.
-   * Update and patch mechanisms to incorporate feedback and improvements.
-6. **User Authentication and Authorization:**
-   * User registration and login
-   * Password recovery
-   * Role-based access control
-7. **Performance and Optimization:**
-   * Fast page load times
-   * Image and waveform optimization
-   * In-memory caching
-8. **Security Features:**
-   * SSL certificate implementation
-   * Data validation and sanitization
-   * Regular security audits
-   * Secure login and SSO authentication mechanisms.
-   * Data encryption and privacy controls.
-   * Audit trails for tracking user actions and changes.
-9. **Data Management and Storage:**
-   * Database integration
-   * Data backup and recovery
-   * Data encryption and security
-10. **Integration and API Features:**
-    * RESTful API endpoints
-11. **User Management and Roles:**
-    * Different user roles (e.g., Administrator, User) with specific permissions.
-    * User profiles with details, activity logs, and project assignments.
-    * A system for inviting new users to the platform or specific projects.
-12. **Reporting and Analytics:**
-    * Detailed reports on adjudication and annotation outcomes.
-    * Visualization tools for data patterns and annotations.
-    * Export functionality for reports and data.
-13. **Help and Documentation:**
-    * Detailed documentation on using the platform and its features.
-    * FAQ section and support ticketing system.
-14. **Responsive Design:**
-    * The application should adapt to most common browsers and different screen sizes, ensuring usability on desktops, and tablets.
-15. **Customization and Settings:**
-    * Theme customization to align with the branding of CHoRUS or specific projects.
-    * User-specific settings for notifications, display preferences(light or dark) .
-16. **Maintenance and Support:**
-    * Bug fixes
-    * Regular updates
-    * Customer support
-
-### Tasks
-
-<details>
-
-<summary>15.1 Set up software development and local deployment environment at Emory</summary>
-
-* [x] 15.1.1 Set up the team mangement environment
-* [x] 15.1.2 Set up the development environment
-* [x] 15.1.3 Set up the production environment on Emory AWS Cloud
-* [x] 15.1.4 Set up the DNS and Firewall Rule Exception with Emory IT
-* [ ] 15.1.1 Configure cloud environment
-* [ ] 15.1.2 Launch Alpha testing and get feedbacks
-* [x] 15.1.3 Document APT with OpenAPI 3.0 Specification and authenticate AP routes
-
-</details>
-
-<details>
-
-<summary>15.2 Design and develop IVe database architecture. This database will store patient data, data about users, data generated by users using IVe</summary>
-
-* [x] 15.2.1 Design and develop table schemes with future expansion in mind
-* [x] 15.2.2 Define relationships and constraints between the tables
-* [x] 15.2.1 Quick prototyping and feedback around clinical data component's user interface it widget-like tiles management
-
-</details>
-
-<details>
-
-<summary>15.3 Design and develop user authentication and management module</summary>
-
-* [x] 15.3.1 Setup OAuth 2.0 to secure the REST APIs
-* [x] 15.3.2 Setup Single Sign-on (SSO)
-* [ ] 15.3.3 Setup Security Assertion Markup Language (SAML)
-* [ ] 15.3.4 Setup one-time codes delivered by email or SMS to handle broken password
-* [x] 15.3.1 Develop front-end UI
-* [x] 15.3.2 Develop back-end logic
-
-</details>
-
-<details>
-
-<summary>15.4 Design and develop patient search/list module</summary>
-
-* [x] 15.4.1 Design a search logic, implement auto-suggest mechanism and ensure lazy-loading on results
-* [x] 15.4.2 Design and develop UI and corresponding filtering options
-* [x] 15.4.1 Develp front-end UI
-* [ ] 15.4.2 Develp back-end logic
-
-</details>
-
-<details>
-
-<summary>15.5 Design and develop patient timeline/navigator module</summary>
-
-* [x] 15.5.1 Implment back-end services to extract multi model data from database
-* [x] 15.5.2 Design and develop user roles and features
-* [x] 15.5.3 Design and develp UI according to the user role and features
-* [x] 15.5.1 Quick prototyping and feedback around patient search and resulting patient list
-* [ ] 15.5.2 Patient search with search history preserved
-* [ ] 15.5.3 Setup/develop caching logic in Cloud instance
-
-</details>
-
-<details>
-
-<summary>15.6 Design and develop dashboard module</summary>
-
-* [x] 15.6.1 Design and develop independent compents to create, names, edited, persisted, deleted, and shared like widget style dashboard
-* [x] 15.6.2 Design and develop share snapshot of the dashboard to another user to review
-* [x] 15.6.1 Map OMOP alarm data to IVe alarm module and develop back-end services
-* [x] 15.6.2 Map OMOP lab tests data to IVe lab module and develop back-end services
-* [x] 15.6.3 Map OMOP vitals data to IVe vitals module and develop back-end serices
-
-</details>
-
-<details>
-
-<summary>15.7 Design and develop laboratory test results module</summary>
-
-* [x] 15.7.1 Design and draft various wireframes
-* [ ] 15.7.2 Select the design based on feedback from CHoRUS team
-* [ ] 15.7.3 Design options and selection will be recorded on the JIRA page
-* [ ] 15.7.4 Implement data retrieval APIs
-* [ ] 15.7.5 Implement and release an alpha version
-* [ ] 15.7.6 Implement and release a beta version
-* [ ] 15.7.7 Implement and release 1.0 version
-* [ ] 15.7.8 Maintain and feature expansion
-
-</details>
-
-<details>
-
-<summary>15.8 Design and develop NLP-extracted concept module</summary>
-
-* [x] 15.8.1 Prepre clinical concepts form the raw clincial notes and design object relational model in the structured database
-* [x] 15.8.2 Develop notes component in the client and controller/model in teh server
-
-</details>
-
-<details>
-
-<summary>15.9 Deploy IVe in the CHoRUS data platform</summary>
-
-* [ ] 15.9.1 Add embedding in the CHoRUS data platform to redirect to IVe hosting server
-
-</details>
-
-<details>
-
-<summary>15.10 Design and develop medication order/administration module</summary>
-
-* [ ] 15.10.1 Perform data element mapping to follow OMOP Common Data Model convention on drug exposure
-* [ ] 15.10.2 Perform ETL strategy as more data pouring in
-
-</details>
-
-<details>
-
-<summary>15.11 Design and develop vital sign module</summary>
-
-* [ ] 15.11.1 Perform data element mapping to follow OMOP Common Data Model convention using measurement object
-* [ ] 15.11.2 Perform ETL strategy as more ata pouringorm ETL strategy as more data pouring in
-
-</details>
-
-<details>
-
-<summary>15.12 Design and develop physiological waveform patient monitor</summary>
-
-* [ ] 15.12.1 Perform data element mapping to follow OMOP Common Data Model convention using observation object
-* [ ] 15.12.2 Perform ETL strategy as more data pouring in
-
-</details>
-
-<details>
-
-<summary>15.13 Design and develop image module</summary>
-
-* [ ] 15.13.1 Custom image table will be designed and developed in the OMOP Common Data Mode
-* [ ] 15.13.2 Perform data element mapping to follow OMOP Common data Model convention in the usom image object
-
-</details>
-
-### Contributing
-
-Development currently happens in the monorepo: **https://github.com/chorus-ai/chorus-apps-internal/tree/develop**
-
-1. Clone `chorus-apps-internal` and check out `develop`
-2. Create a new branch off `develop`: `git checkout -b feature-branch`
-3. Make changes and commit: `git commit -am 'Add new feature'`
-4. Push to the branch: `git push origin feature-branch`
-5. Open a pull request **against the `develop` branch**
-
-### License
-
-This project is licensed under the [MIT License](https://opensource.org/licenses/MIT). See the [LICENSE](LICENSE/) file for more details.
-
-### Acknowledgements
-
-* [Library](https://link-to-library)
-* [Tutorial](https://link-to-tutorial)
-* [Stack Overflow](https://stackoverflow.com/) for answering my questions
-
-### Contact
-
-* Email: dbold@emory.edu
-* Website: https://nursingdatascience.emory.edu
+- Email: dbold@emory.edu
+- Website: https://nursingdatascience.emory.edu
