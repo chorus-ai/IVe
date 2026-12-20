@@ -8,7 +8,6 @@ import {
   setTableFilters,
   setTablePage,
   setTablePageSize,
-  addEndpoint,
   setTableLoading,
   setTableData,
   setTableError,
@@ -18,7 +17,8 @@ import {
   type TableState,
 } from "../store";
 import { getOmopRows, getOmopCount } from "../api/omop";
-import { createEndpoint, attachEndpointTags } from "../api/endpoints";
+import type { SavedEndpoint } from "../api/endpoints";
+import { useSaveEndpoint, type SaveEndpointOptions } from "../hooks/useSaveEndpoint";
 import { loadConcept } from "../api/concepts";
 import SaveEndpointModal from "./SaveEndpointModal";
 
@@ -459,60 +459,22 @@ const ClinicalTablesDetail: React.FC<ClinicalTablesDetailProps> = ({
     );
   }, [currentSearchEndpoint, savedEndpoints]);
 
+  const saveEndpoint = useSaveEndpoint();
+
   const handleSaveFilters = () => {
     if (!currentSearchEndpoint) return;
     setOpenSaveEndpoint(true);
   };
 
-  const handleConfirmSaveEndpoint = ({
-    description,
-    tagSlugs,
-    isPublic,
-    isCached,
-    countOnly,
-    attributes,
-  }: {
-    description: string;
-    tagSlugs: string[];
-    isPublic: boolean;
-    isCached: boolean;
-    countOnly: boolean;
-    attributes: string[];
-  }) => {
+  // A failed save keeps the modal open; useSaveEndpoint reports the error.
+  const handleConfirmSaveEndpoint = async (opts: SaveEndpointOptions) => {
     if (!currentSearchEndpoint) return;
-    const baseParams = { ...(currentSearchEndpoint.params || {}) };
-    delete (baseParams as any).countOnly;
-    const params: Record<string, unknown> = {
-      ...baseParams,
-      attributes: countOnly ? [] : attributes,
-    };
-    if (countOnly) params.countOnly = true;
-    const payload = {
-      ...currentSearchEndpoint,
-      description,
-      isPublic,
-      isCached,
-      params,
-    };
-    createEndpoint(payload as any)
-      .then(async (saved) => {
-        if (saved.id && tagSlugs.length) {
-          try {
-            const tagged = await attachEndpointTags(saved.id, tagSlugs);
-            dispatch(addEndpoint(tagged));
-          } catch {
-            dispatch(addEndpoint(saved));
-          }
-        } else {
-          dispatch(addEndpoint(saved));
-        }
-        dispatch(showIveAlert({ message: 'Endpoint saved successfully', severity: 'success' }));
-      })
-      .catch(() => {
-        dispatch(addEndpoint(payload as any));
-        dispatch(showIveAlert({ message: 'Endpoint saved successfully', severity: 'success' }));
-      })
-      .finally(() => setOpenSaveEndpoint(false));
+    const { endpoint, method, params } = currentSearchEndpoint;
+    const ok = await saveEndpoint(
+      { endpoint, method: method as SavedEndpoint['method'], body: params?.body ?? {} },
+      opts,
+    );
+    if (ok) setOpenSaveEndpoint(false);
   };
 
   const onDatabaseClick = () => navigate("/ive/tables");
@@ -593,7 +555,7 @@ const ClinicalTablesDetail: React.FC<ClinicalTablesDetailProps> = ({
               const dt = formatDatetime(value);
               if (dt) {
                 return (
-                  <span title={String(value)}>
+                  <span className="text-[11px]" title={String(value)}>
                     <span>{dt.date}</span>
                     <span className="text-slate-400 dark:text-slate-500 ml-1.5 font-mono">{dt.time}</span>
                   </span>
@@ -605,7 +567,8 @@ const ClinicalTablesDetail: React.FC<ClinicalTablesDetailProps> = ({
                 <span className="text-slate-400 dark:text-slate-500 font-mono">{String(value)}</span>
               );
             }
-            return String(value);
+            // Monospace, like the person/visit preview tables (OmopTableInlineWidget).
+            return <span className="font-mono text-[11px]">{String(value)}</span>;
           },
         };
       }),
@@ -784,7 +747,7 @@ const ClinicalTablesDetail: React.FC<ClinicalTablesDetailProps> = ({
           </div>
         )}
 
-        <div className="custom-scrollbar flex-grow overflow-auto p-3">
+        <div className="custom-scrollbar flex-grow overflow-auto px-3">
           {loading && rows.length === 0 && (
             <div className="flex h-32 items-center justify-center">
               <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
@@ -827,6 +790,7 @@ const ClinicalTablesDetail: React.FC<ClinicalTablesDetailProps> = ({
                 rowCount={count >= 0 ? count : rows.length}
                 onPageChange={setPage}
                 onPageSizeChange={setPageSize}
+                bordered={false}
                 stickyHeader
                 loading={loading}
                 emptyMessage={`No records found in ${displayName}`}

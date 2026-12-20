@@ -47,6 +47,8 @@ export interface DataGridProps<R = any> {
   onPageSizeChange?: (pageSize: number) => void;
   hidePagination?: boolean;
   stickyHeader?: boolean;
+  /** Outer border and rounded corners (default on). Off when the page already frames the grid. */
+  bordered?: boolean;
 }
 
 type SortState = { field: string; dir: 'asc' | 'desc' } | null;
@@ -72,6 +74,7 @@ function DataGrid<R extends Record<string, any>>({
   onPageSizeChange,
   hidePagination = false,
   stickyHeader = false,
+  bordered = true,
 }: DataGridProps<R>) {
   const [pageInner, setPageInner] = useState(initialState?.pagination?.page ?? 1);
   const [pageSizeInner, setPageSizeInner] = useState(
@@ -166,7 +169,9 @@ function DataGrid<R extends Record<string, any>>({
   return (
     <div
       style={style}
-      className={`flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 ${className}`}
+      className={`flex flex-col overflow-hidden bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-300 ${
+        bordered ? 'rounded-lg border border-slate-200 dark:border-slate-800' : ''
+      } ${className}`}
     >
       <div className="custom-scrollbar overflow-auto">
         <table className="w-full border-collapse text-xs">

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import Avatar from "react-nice-avatar";
 import { useAppSelector, useAppDispatch } from "../../hooks/redux";
 import axios from "../../utils/axios";
-import { avatarConfigFrom } from "../../utils/avatarConfig";
+import { parseAvatar } from "../../utils/avatarConfig";
 import { useIveMembership } from "./hooks/useIveUsers";
 import UsersDrawer from "./components/UsersDrawer";
 
@@ -36,7 +36,7 @@ const Header: React.FC = () => {
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.main.user);
 
-  const avatarConfig = avatarConfigFrom(user?.avatar);
+  const avatarConfig = parseAvatar(user?.avatar);
 
   const tabs = [
     { name: 'Search', path: '/ive' },

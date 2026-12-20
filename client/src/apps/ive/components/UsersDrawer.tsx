@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Avatar from 'react-nice-avatar';
-import { avatarConfigFrom } from '../../../utils/avatarConfig';
+import { parseAvatar } from '../../../utils/avatarConfig';
 import { useAppSelector } from '../../../hooks/redux';
 import DataGrid, { type GridColDef } from './ui/DataGrid';
 import { Drawer } from './ui/Drawer';
@@ -184,7 +184,7 @@ export default function UsersDrawer({
         flex: 2,
         valueGetter: ({ row }) => `${row.firstName ?? ''} ${row.lastName ?? ''}`.trim(),
         renderCell: ({ row }) => {
-          const config = avatarConfigFrom(row.avatar);
+          const config = parseAvatar(row.avatar);
           return (
             <div className="flex items-center gap-3">
               <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-primary/10">

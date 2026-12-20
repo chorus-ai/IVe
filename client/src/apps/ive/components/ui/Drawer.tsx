@@ -12,6 +12,7 @@ export function Drawer({
   widthClass = "w-full max-w-md",
   footer,
   rightActions,
+  modal = true,
   children,
 }: {
   open: boolean;
@@ -21,6 +22,12 @@ export function Drawer({
   widthClass?: string;
   footer?: React.ReactNode;
   rightActions?: React.ReactNode;
+  /**
+   * false: no dimmed backdrop and the page behind stays usable (clicks pass
+   * through around the panel), so it works as a side panel next to the
+   * content rather than a dialog over it. Close with the ✕ only.
+   */
+  modal?: boolean;
   children: React.ReactNode;
 }) {
   if (!open) return null;
@@ -32,12 +39,14 @@ export function Drawer({
   // descendants — a drawer opened from the header menu would otherwise be
   // clipped to the 64px header instead of covering the viewport.
   return createPortal(
-    <div className="fixed inset-0 z-50">
-      <div
-        className="absolute inset-0 bg-slate-950/30"
-        onClick={onClose}
-      />
-      <div className={`absolute inset-y-0 ${sideClass} p-4`}>
+    <div className={`fixed inset-0 z-50 ${modal ? '' : 'pointer-events-none'}`}>
+      {modal && (
+        <div
+          className="absolute inset-0 bg-slate-950/30"
+          onClick={onClose}
+        />
+      )}
+      <div className={`absolute inset-y-0 ${sideClass} p-4 ${modal ? '' : 'pointer-events-auto'}`}>
         <div
           className={`h-full overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl flex flex-col ${widthClass}`}
         >
@@ -53,6 +62,7 @@ export function Drawer({
               </div>
               <button
                 onClick={onClose}
+                aria-label={title ? `Close ${title}` : 'Close'}
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
               >
                 <MdClose size={16} />
