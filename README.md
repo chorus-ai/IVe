@@ -73,19 +73,32 @@ docker compose exec -e IVE_ADMIN_PASSWORD='choose-a-password' api \
 
 Safe to re-run: it keeps existing data, re-grants admin, and changes the password only when you pass one.
 
-### 5. Open
+### 5. Load sample data
+
+IVe ships no data. To try it, load a public synthetic OMOP dataset (OHDSI Eunomia GiBleed: 2,694 synthetic patients and six sample cohorts):
+
+```bash
+docker compose exec api python3 /srv/load-sample-data.py
+docker compose restart api
+```
+
+Skip this step if you are using your own data (below).
+
+### 6. Open
 
 Go to <http://localhost:8080> and sign in as `admin`.
 
-## Your data
+## Your own data
 
-IVe ships no data. Put your files in `server/data/` **before** `docker compose up`:
+Put your files in `server/data/` **before** `docker compose up`:
 
 | File | Contents |
 |---|---|
-| `omop.sqlite3` | Your OMOP CDM database (or point `OMOP_DB_*` at Postgres) |
+| `omop.sqlite3` | Your OMOP CDM 5.4 database (or point `OMOP_DB_*` at Postgres) |
 | `waveforms/` | WFDB waveform records (optional) |
-| `app.sqlite3` | Users and layouts; created automatically |
+| `app.sqlite3` | Users, layouts and the concept search index; created automatically |
+
+Search needs a concept index built from your data. See [docker/README.md](docker/README.md#your-own-omop-data) for the tables IVe reads and how to build the index.
 
 Never commit real patient data. `server/data/` is gitignored.
 
