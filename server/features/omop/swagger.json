@@ -342,6 +342,167 @@
         ]
       }
     },
+    "/omop/person/cohort-search": {
+      "post": {
+        "tags": [
+          "OMOP"
+        ],
+        "summary": "Cohort search: persons matching criteria across tables",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Each criterion is one OMOP table plus a filter body (same columns and value forms as that table's /search). A person criterion filters person directly; any other table becomes EXISTS (a row in that table for this person), or NOT EXISTS with exclude: true. Each person appears once, so count and paging are per person. match \"all\" = AND of inclusion criteria, \"any\" = OR; exclusions always apply. Same query params, X-Cache and 202 deferral as /omop/person/search. Timing between criteria is not supported.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            },
+            "description": "Capped at 200."
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ASC",
+                "DESC"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "attrs",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated columns to return"
+          },
+          {
+            "in": "query",
+            "name": "count",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Include total count in response"
+          },
+          {
+            "in": "query",
+            "name": "countOnly",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Return only the count, no rows"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "criteria"
+                ],
+                "properties": {
+                  "match": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "any"
+                    ],
+                    "default": "all"
+                  },
+                  "criteria": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "table"
+                      ],
+                      "properties": {
+                        "table": {
+                          "type": "string",
+                          "description": "person, or any OMOP table with a person_id column",
+                          "example": "drug_exposure"
+                        },
+                        "filters": {
+                          "type": "object",
+                          "additionalProperties": true,
+                          "description": "Flat, column-keyed filter for that table"
+                        },
+                        "exclude": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "true = persons WITHOUT a matching row"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "match": "all",
+                "criteria": [
+                  {
+                    "table": "person",
+                    "filters": {
+                      "gender_concept_id": [
+                        8532
+                      ]
+                    }
+                  },
+                  {
+                    "table": "drug_exposure",
+                    "filters": {
+                      "drug_concept_id": [
+                        1321341,
+                        742155
+                      ]
+                    }
+                  },
+                  {
+                    "table": "condition_occurrence",
+                    "filters": {
+                      "condition_concept_id": [
+                        132797
+                      ]
+                    },
+                    "exclude": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Person rows ({ header, rows[, count] }) or { count } with countOnly=true"
+          },
+          "202": {
+            "description": "Slow query deferred; poll statusUrl"
+          },
+          "400": {
+            "description": "Invalid match, criteria, table, column or paging"
+          }
+        }
+      }
+    },
     "/omop/person/{pid}": {
       "get": {
         "tags": [

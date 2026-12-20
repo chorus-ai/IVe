@@ -17,11 +17,16 @@ const SLOW_QUERY_TIMEOUT_MS = 2500;
 // (client/src/apps/ive/api/omop.ts) already expects. Used for BOTH
 // GET /<entity> (no filter body) and POST /<entity>/search (filter body) —
 // "just browsing the table" and "searching it" are the same cached path.
-function createCachedListHandler(entity, service) {
+//
+// `options` lets a non-filter body (e.g. the cohort search's criteria) reuse
+// the same pipeline: `validateBody` replaces the column check and
+// `cacheEntity` keeps its cache keys apart from the entity's plain searches.
+function createCachedListHandler(entity, service, options = {}) {
+  const { validateBody = (body) => validateFilterBody(entity, body), cacheEntity = entity } = options;
   return async (req, res) => {
     let filter, page, pageSize, sortOrder;
     try {
-      filter = validateFilterBody(entity, req.body);
+      filter = validateBody(req.body);
       ({ page, pageSize, sortOrder } = validateQuery(entity, req.query, filter));
     } catch (err) {
       const statusCode = err instanceof ValidationError ? err.statusCode : 500;
@@ -30,7 +35,7 @@ function createCachedListHandler(entity, service) {
 
     const { attrs, count, countOnly } = req.query;
     const normalized = normalize({ query: { page, pageSize, sortOrder, attrs, count, countOnly }, body: filter });
-    const key = buildCacheKey(entity, normalized);
+    const key = buildCacheKey(cacheEntity, normalized);
 
     const isCountOnly = countOnly === "true";
     const includeCount = count === "true";
@@ -41,13 +46,16 @@ function createCachedListHandler(entity, service) {
         const total = hasFilter ? await service.countBySearch(filter) : await service.countAll();
         return { count: total };
       }
-      const rows = hasFilter
-        ? await service.advancedSearch(filter, attrs, page, pageSize, sortOrder)
-        : await service.findAll(attrs, page, pageSize, sortOrder);
+      // Rows and count are independent queries — run them side by side, so
+      // the response waits for the slower one rather than their sum.
+      const [rows, total] = await Promise.all([
+        hasFilter
+          ? service.advancedSearch(filter, attrs, page, pageSize, sortOrder)
+          : service.findAll(attrs, page, pageSize, sortOrder),
+        includeCount ? (hasFilter ? service.countBySearch(filter) : service.countAll()) : undefined,
+      ]);
       const tabular = toTabular(rows, entity, getAttributes(attrs, entity));
-      return includeCount
-        ? { ...tabular, count: hasFilter ? await service.countBySearch(filter) : await service.countAll() }
-        : tabular;
+      return includeCount ? { ...tabular, count: total } : tabular;
     };
 
     let outcome;
