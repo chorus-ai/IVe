@@ -2,6 +2,8 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import axios from 'axios';
 import type { WidgetConfig, DashboardLayout } from '../components/widgets/types';
 import type { SavedEndpoint } from '../api/endpoints';
+import { readSavedCohorts, type SavedCohort } from '../api/savedCohorts';
+import { COHORT_LAYOUTS } from './cohortLayouts';
 
 /* ─────────────────────────── Types ─────────────────────────── */
 
@@ -55,6 +57,8 @@ export interface IveState {
   activeLayoutId: string;
   // Endpoints
   endpoint: SavedEndpoint[];
+  // Cohort definitions saved in this browser (api/savedCohorts.ts)
+  savedCohorts: SavedCohort[];
   // OMOP
   tables: Record<string, TableState>;
   tableCounts: Record<string, number | null>;
@@ -95,7 +99,7 @@ const COHORT_DETAIL_END = '2020-04-13';
 
 const SUBJECT_EVENT_TIMELINE_WIDGETS: WidgetConfig[] = [
   {
-    id: 'ge-demographics', type: 'person_demographics', title: 'Demographics', w: 12, h: 'auto',
+    id: 'ge-demographics', type: 'person_card', title: 'Demographics', w: 12, h: 'auto',
     config: { personId: COHORT_DETAIL_PERSON_ID },
   },
   {
@@ -253,7 +257,7 @@ const SUBJECT_SEPSIS_LAYOUT: DashboardLayout = {
   widgets: SUBJECT_SEPSIS_WIDGETS,
 };
 
-export const DEFAULT_LAYOUTS: DashboardLayout[] = [
+const BUILT_IN_LAYOUTS: DashboardLayout[] = [
   {
     id: 'l-blank',
     name: 'Blank Clinical Canvas',
@@ -327,11 +331,15 @@ export const DEFAULT_LAYOUTS: DashboardLayout[] = [
   },
 ];
 
+/** Built-in layouts, then the cohort-search examples (store/cohortLayouts.ts). */
+export const DEFAULT_LAYOUTS: DashboardLayout[] = [...BUILT_IN_LAYOUTS, ...COHORT_LAYOUTS];
+
 const initialState: IveState = {
   currentWidgets: SUBJECT_EVENT_TIMELINE_LAYOUT.widgets,
   savedLayouts: DEFAULT_LAYOUTS,
   activeLayoutId: SUBJECT_EVENT_TIMELINE_LAYOUT.id,
   endpoint: [],
+  savedCohorts: readSavedCohorts(),
   tables: {},
   tableCounts: {},
   concepts: { byId: {}, loading: {}, errors: {} },
@@ -384,6 +392,14 @@ const iveSlice = createSlice({
     },
     removeEndpoint(state, action: PayloadAction<number>) {
       state.endpoint = state.endpoint.filter((_, i) => i !== action.payload);
+    },
+
+    /* ---- Saved cohorts ---- */
+    addSavedCohort(state, action: PayloadAction<SavedCohort>) {
+      state.savedCohorts.unshift(action.payload);
+    },
+    removeSavedCohort(state, action: PayloadAction<string>) {
+      state.savedCohorts = state.savedCohorts.filter((c) => c.id !== action.payload);
     },
 
     /* ---- OMOP tables ---- */
@@ -495,6 +511,9 @@ export const {
   setEndpoints,
   addEndpoint,
   removeEndpoint,
+  // Saved cohorts
+  addSavedCohort,
+  removeSavedCohort,
   // OMOP
   setTableLoading,
   setTableData,

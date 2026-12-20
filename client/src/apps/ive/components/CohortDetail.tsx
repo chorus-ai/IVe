@@ -1,14 +1,67 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import CohortSubjectView from './CohortSubjectView';
+import CohortSubjectView, { useSubjectLayout } from './CohortSubjectView';
+import AnnotationDrawer from './annotation/AnnotationDrawer';
+import { useAnnotationSession } from './annotation/useAnnotationSession';
+import { LeaveAnnotationDialog, useLeaveGuard } from './annotation/LeaveAnnotationGuard';
 import { getOmopRows, getOmopCount } from '../api/omop';
+import {
+  countSavedCohort,
+  findSavedCohortSubject,
+  getSavedCohortRows,
+  isLocalCohortId,
+} from '../api/savedCohorts';
+import { useSavedCohorts } from '../hooks/useSavedCohorts';
 
 const PAGE_SIZE = 20;
+
+type CohortPage = { header: string[]; rows: unknown[][] };
+
+/**
+ * Where a cohort's members come from, as OMOP `cohort` rows
+ * [cohort_definition_id, subject_id, cohort_start_date, cohort_end_date]:
+ * the OMOP cohort table, or a cohort saved in this browser (api/savedCohorts.ts).
+ */
+interface CohortSource {
+  rows: (page: number) => Promise<CohortPage>;
+  count: () => Promise<number>;
+  subject: (subjectId: string) => Promise<CohortPage>;
+}
+
+const omopCohortSource = (id: string): CohortSource => ({
+  rows: (page) => getOmopRows('cohort', { page, pageSize: PAGE_SIZE }, { cohort_definition_id: id }),
+  count: () => getOmopCount('cohort', { cohort_definition_id: id }),
+  subject: (subjectId) =>
+    getOmopRows('cohort', { page: 1, pageSize: PAGE_SIZE }, { cohort_definition_id: id, subject_id: subjectId }),
+});
 
 const CohortDetail: React.FC = () => {
   const { cohortDefinitionId, subjectId } = useParams<{ cohortDefinitionId: string; subjectId?: string }>();
   const navigate = useNavigate();
+  const { subjectLayouts, layout, selectLayout } = useSubjectLayout();
+  const annotations = useAnnotationSession(cohortDefinitionId ?? '');
+  // Moving between subjects of this cohort is not leaving it.
+  const cohortPath = `/ive/cohort/${cohortDefinitionId}`;
+  const leave = useLeaveGuard(annotations.dirty, (path) => path === cohortPath || path.startsWith(`${cohortPath}/`));
+  const leaveDialog = leave.pendingTo ? (
+    <LeaveAnnotationDialog session={annotations} onProceed={leave.proceed} onCancel={leave.cancel} />
+  ) : null;
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
+
+  const { getCohort } = useSavedCohorts();
+  const isLocal = isLocalCohortId(cohortDefinitionId);
+  const savedCohort = isLocal ? getCohort(cohortDefinitionId) : undefined;
+  const source = useMemo<CohortSource | null>(() => {
+    if (!cohortDefinitionId) return null;
+    if (!isLocal) return omopCohortSource(cohortDefinitionId);
+    if (!savedCohort) return null;
+    return {
+      rows: (page) => getSavedCohortRows(savedCohort, page, PAGE_SIZE),
+      count: () => countSavedCohort(savedCohort),
+      subject: (subjectId) => findSavedCohortSubject(savedCohort, subjectId),
+    };
+  }, [cohortDefinitionId, isLocal, savedCohort]);
+  const cohortLabel = savedCohort ? savedCohort.name : `Cohort ${cohortDefinitionId}`;
   // Set once a deep-linked subject has been looked up and is not in this cohort.
   const [missingSubjectId, setMissingSubjectId] = useState<string | null>(null);
 
@@ -21,8 +74,9 @@ const CohortDetail: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!cohortDefinitionId) {
+    if (!source) {
       setLoading(false);
+      if (isLocal) setError('This saved cohort is not in this browser. Saved cohorts are kept per browser.');
       return;
     }
     let cancelled = false;
@@ -34,10 +88,7 @@ const CohortDetail: React.FC = () => {
     setPagesLoaded(0);
     setSelectedRecordId(null);
 
-    Promise.all([
-      getOmopRows('cohort', { page: 1, pageSize: PAGE_SIZE }, { cohort_definition_id: cohortDefinitionId }),
-      getOmopCount('cohort', { cohort_definition_id: cohortDefinitionId }),
-    ])
+    Promise.all([source.rows(1), source.count()])
       .then(([res, count]) => {
         if (cancelled) return;
         setHeader(res.header);
@@ -56,13 +107,14 @@ const CohortDetail: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [cohortDefinitionId]);
+  }, [source, isLocal]);
 
   const loadMore = () => {
-    if (!cohortDefinitionId || loadingMore) return;
+    if (!source || loadingMore) return;
     const nextPage = pagesLoaded + 1;
     setLoadingMore(true);
-    getOmopRows('cohort', { page: nextPage, pageSize: PAGE_SIZE }, { cohort_definition_id: cohortDefinitionId })
+    source
+      .rows(nextPage)
       .then((res) => {
         setRows((prev) => [...prev, ...res.rows]);
         setPagesLoaded(nextPage);
@@ -120,14 +172,11 @@ const CohortDetail: React.FC = () => {
   // A deep-linked subject may sit beyond the loaded pages: fetch its rows.
   useEffect(() => {
     setMissingSubjectId(null);
-    if (loading || !cohortDefinitionId || !subjectId || !header.length) return;
+    if (loading || !source || !subjectId || !header.length) return;
     if (records.some((r) => r.subjectId === subjectId)) return;
     let cancelled = false;
-    getOmopRows(
-      'cohort',
-      { page: 1, pageSize: PAGE_SIZE },
-      { cohort_definition_id: cohortDefinitionId, subject_id: subjectId }
-    )
+    source
+      .subject(subjectId)
       .then((res) => {
         if (cancelled) return;
         if (res.rows.length) setRows((prev) => [...res.rows, ...prev]);
@@ -141,12 +190,12 @@ const CohortDetail: React.FC = () => {
     };
     // records is derived from rows; depending on it would refetch after the merge.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, cohortDefinitionId, subjectId, header]);
+  }, [loading, source, subjectId, header]);
 
   const selectRecord = (record: { id: string; subjectId: string }) => {
     setSelectedRecordId(record.id);
     if (record.subjectId !== subjectId) {
-      navigate(`/ive/cohort/${cohortDefinitionId}/subject/${record.subjectId}`);
+      navigate(`/ive/cohort/${cohortDefinitionId}/subject/${record.subjectId}${layout ? `?layout=${layout.id}` : ''}`);
     }
   };
 
@@ -154,6 +203,7 @@ const CohortDetail: React.FC = () => {
     return (
       <div className="flex flex-col h-full w-full bg-slate-50 dark:bg-slate-950 items-center justify-center">
         <p className="text-slate-500 italic">Loading cohort subjects...</p>
+        {leaveDialog}
       </div>
     );
   }
@@ -164,7 +214,7 @@ const CohortDetail: React.FC = () => {
         <div className="max-w-6xl mx-auto w-full">
           <header className="mb-8 flex items-center gap-4">
             <button
-              onClick={() => navigate('/ive/cohort')}
+              onClick={() => leave.guardedNavigate('/ive/cohort')}
               className="p-2 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition-colors"
             >
               <span className="material-symbols-outlined">arrow_back</span>
@@ -178,16 +228,17 @@ const CohortDetail: React.FC = () => {
             <p className="text-slate-500 max-w-md mx-auto mb-6">
               {error
                 ? error
-                : `No subject records were found for cohort ID ${cohortDefinitionId}.`}
+                : `No subject records were found for ${cohortLabel}.`}
             </p>
             <button
-              onClick={() => navigate('/ive/cohort')}
+              onClick={() => leave.guardedNavigate('/ive/cohort')}
               className="text-primary font-bold hover:underline"
             >
               Return to Cohort List
             </button>
           </div>
         </div>
+        {leaveDialog}
       </div>
     );
   }
@@ -198,13 +249,13 @@ const CohortDetail: React.FC = () => {
       <aside className="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-panel-dark flex flex-col shrink-0 overflow-hidden">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center gap-3">
           <button
-            onClick={() => navigate('/ive/cohort')}
+            onClick={() => leave.guardedNavigate('/ive/cohort')}
             className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 transition-colors"
           >
             <span className="material-symbols-outlined text-sm">arrow_back</span>
           </button>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Cohort {cohortDefinitionId}</h3>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{cohortLabel}</h3>
             <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">
               {total !== null ? total.toLocaleString() : records.length} Subjects
             </p>
@@ -266,10 +317,13 @@ const CohortDetail: React.FC = () => {
       <div className="flex-grow overflow-hidden flex flex-col relative h-full">
         {selectedRecord ? (
           <CohortSubjectView
+            cohortDefinitionId={cohortDefinitionId ?? ''}
             personId={selectedRecord.subjectId}
-            cohortDefinitionId={selectedRecord.cohortId}
             startDate={selectedRecord.startDate}
             endDate={selectedRecord.endDate}
+            layout={layout}
+            subjectLayouts={subjectLayouts}
+            onSelectLayout={selectLayout}
           />
         ) : missingSubjectId ? (
           <div className="flex-grow flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-12">
@@ -277,7 +331,7 @@ const CohortDetail: React.FC = () => {
               <span className="material-symbols-outlined text-6xl text-slate-300 mb-4">person_off</span>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Subject Not in Cohort</h3>
               <p className="text-slate-500 max-w-xs mx-auto">
-                Subject #{missingSubjectId} has no records in cohort {cohortDefinitionId}.
+                Subject #{missingSubjectId} has no records in {savedCohort ? savedCohort.name : `cohort ${cohortDefinitionId}`}.
               </p>
             </div>
           </div>
@@ -298,7 +352,18 @@ const CohortDetail: React.FC = () => {
              </div>
           </div>
         )}
+        {selectedRecord && (
+          <AnnotationDrawer
+            personId={selectedRecord.subjectId}
+            cohortDefinitionId={selectedRecord.cohortId}
+            startDate={selectedRecord.startDate}
+            endDate={selectedRecord.endDate}
+            layout={layout}
+            session={annotations}
+          />
+        )}
       </div>
+      {leaveDialog}
     </div>
   );
 };

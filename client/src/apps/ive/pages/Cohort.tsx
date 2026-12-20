@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Pagination from '../components/ui/Pagination';
+import SavedCohortsList from '../components/SavedCohortsList';
 import { getOmopRows, getOmopCount } from '../api/omop';
 
 interface CohortDefinitionRow {
@@ -114,10 +115,19 @@ const CohortView: React.FC = () => {
               <h2 className="text-3xl font-bold text-slate-900 dark:text-white mb-2">Cohort Explorer</h2>
               <p className="text-slate-500 dark:text-slate-400">Manage and analyze your defined patient populations.</p>
             </div>
-            <button className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all active:scale-95 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/50 group">
-              <span className="material-symbols-outlined text-lg text-primary group-hover:rotate-180 transition-transform duration-500">sync</span>
-              Sync
-            </button>
+            <div className="flex items-center gap-3">
+              <button className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all active:scale-95 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-700/50 group">
+                <span className="material-symbols-outlined text-lg text-primary group-hover:rotate-180 transition-transform duration-500">sync</span>
+                Sync
+              </button>
+              <button
+                onClick={() => navigate('/ive/cohort/build')}
+                className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-primary/20"
+              >
+                <span className="material-symbols-outlined text-lg">group_add</span>
+                Build a cohort
+              </button>
+            </div>
           </header>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
@@ -138,6 +148,8 @@ const CohortView: React.FC = () => {
               </div>
             ))}
           </div>
+
+          <SavedCohortsList search={searchQuery} />
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
             <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
