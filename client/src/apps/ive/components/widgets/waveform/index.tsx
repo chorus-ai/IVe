@@ -43,8 +43,10 @@ interface Buffer {
   durationSec: number;
 }
 
+// The multi-segment master record: unlike its `_0001` segment it carries the
+// (date-shifted) base time, and wfdb reads its segments as one signal.
 const DEFAULT_FILENAME =
-  'waveforms/mimic_iv/p100/p10079700/85594648/85594648_0001';
+  'waveforms/mimic_iv/p100/p10079700/85594648/85594648';
 
 const CHUNK_SEC = 30;
 const VIEW_SEC = 10;

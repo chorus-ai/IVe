@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import WidgetFrame from '../WidgetFrame';
 import type { WidgetComponentProps } from '../types';
+import { isDemoCohort } from '../demoCohorts';
 import chestXray from '../../../assets/chest-xray.jpg';
 import cardiacMri from '../../../assets/cardiac-mri.jpg';
 
@@ -130,6 +131,8 @@ export function validateEndpoint(c: EndpointConfig): string[] {
 
 export interface CohortWidgetConfig {
   personId?: number | string;
+  /** Set by the cohort subject view; the sample series only shows for demo cohorts (demoCohorts.ts). */
+  cohortDefinitionId?: string;
   startDate?: string;
   endDate?: string;
   table?: string;
@@ -194,10 +197,21 @@ const SLICES = [
 ];
 
 const ImageSeriesWidget: React.FC<WidgetComponentProps<ImageSeriesConfig>> = ({
-  title, config: _config, isEditMode, onRemove, onEdit,
+  title, config, isEditMode, onRemove, onEdit,
 }) => {
   const [active, setActive] = useState(0);
   const slice = SLICES[active];
+
+  // The series is sample images, not this subject's studies: only demo cohorts show it.
+  if (!isDemoCohort(config?.cohortDefinitionId)) {
+    return (
+      <WidgetFrame title={title} isEditMode={isEditMode} onRemove={onRemove} onEdit={onEdit}>
+        <p className="p-6 text-sm text-slate-500 dark:text-slate-400 italic text-center">
+          No imaging studies for this subject.
+        </p>
+      </WidgetFrame>
+    );
+  }
 
   return (
     <WidgetFrame title={title} isEditMode={isEditMode} onRemove={onRemove} onEdit={onEdit}>

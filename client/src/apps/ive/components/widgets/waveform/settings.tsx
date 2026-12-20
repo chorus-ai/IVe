@@ -131,7 +131,7 @@ const WaveformSettings: React.FC<WidgetSettingsProps<WaveformConfig>> = ({ confi
           type="text"
           value={config.filename ?? ''}
           onChange={(e) => set('filename', e.target.value || undefined)}
-          placeholder="waveforms/mimic_iv/p100/…/85594648_0001 (sample record if empty)"
+          placeholder="waveforms/mimic_iv/p100/…/85594648/85594648 (sample record if empty)"
           className={`${inputCls} font-mono`}
         />
       </div>

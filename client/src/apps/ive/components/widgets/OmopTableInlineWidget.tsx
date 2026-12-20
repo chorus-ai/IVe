@@ -145,11 +145,14 @@ const OmopTableInlineWidget: React.FC<OmopTableInlineWidgetProps> = ({
                     const idPart = `CONCEPT_ID: ${v}`;
                     const sub = [codePart, idPart].filter(Boolean).join(' · ');
                     return (
-                      <td key={name} className="px-4 py-2 text-xs whitespace-nowrap" title={`${name}: ${v}`}>
-                        <div className="flex flex-col leading-tight">
-                          <span className="text-slate-800 dark:text-slate-200">{cname ?? String(v)}</span>
+                      <td key={name} className="px-4 py-2 text-xs whitespace-nowrap">
+                        {/* Cut to fit, full text on hover — same as ClinicalTablesDetail. */}
+                        <div className="flex max-w-xs flex-col leading-tight">
+                          <span className="truncate text-slate-800 dark:text-slate-200" title={cname ?? `${name}: ${v}`}>
+                            {cname ?? String(v)}
+                          </span>
                           {cname && (
-                            <span className="text-[9px] text-slate-400 font-mono">{sub}</span>
+                            <span className="truncate text-[9px] text-slate-400 font-mono" title={sub}>{sub}</span>
                           )}
                         </div>
                       </td>
@@ -159,7 +162,7 @@ const OmopTableInlineWidget: React.FC<OmopTableInlineWidgetProps> = ({
                     const dt = formatDatetime(v);
                     if (dt) {
                       return (
-                        <td key={name} className="px-4 py-2 text-xs whitespace-nowrap" title={String(v)}>
+                        <td key={name} className="px-4 py-2 text-[11px] whitespace-nowrap" title={String(v)}>
                           <span className="text-slate-700 dark:text-slate-300">{dt.date}</span>
                           <span className="text-slate-400 dark:text-slate-500 ml-1.5 font-mono">{dt.time}</span>
                         </td>
@@ -167,7 +170,7 @@ const OmopTableInlineWidget: React.FC<OmopTableInlineWidgetProps> = ({
                     }
                   }
                   return (
-                    <td key={name} className="px-4 py-2 text-xs text-slate-700 dark:text-slate-300 font-mono whitespace-nowrap">
+                    <td key={name} className="px-4 py-2 text-[11px] text-slate-700 dark:text-slate-300 font-mono whitespace-nowrap">
                       {String(v)}
                     </td>
                   );

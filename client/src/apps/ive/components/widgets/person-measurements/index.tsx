@@ -79,13 +79,18 @@ const PersonMeasurementsWidget: React.FC<WidgetComponentProps<PersonMeasurements
   }, [rows, conceptsState, dispatch]);
 
   return (
-    <WidgetFrame title={title} isEditMode={isEditMode} onRemove={onRemove} onEdit={onEdit}>
+    <WidgetFrame
+      title={title}
+      isEditMode={isEditMode}
+      onRemove={onRemove}
+      onEdit={onEdit}
+      footer={
+        <span className="text-[10px] text-slate-400 font-mono ml-auto">
+          {loading ? 'loading…' : `${rows.length} latest`}
+        </span>
+      }
+    >
       <div className="h-full">
-        <div className="flex items-center justify-between px-4 py-2 bg-slate-50 dark:bg-slate-800/30 border-b border-slate-200 dark:border-slate-800">
-          <span className="text-[10px] text-slate-400 font-mono ml-auto">
-            {loading ? 'loading…' : `${rows.length} latest`}
-          </span>
-        </div>
         <div className="overflow-x-auto custom-scrollbar">
           <table className="w-full text-left border-collapse">
             <thead>

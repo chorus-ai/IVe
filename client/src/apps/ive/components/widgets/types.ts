@@ -1,5 +1,6 @@
 import type React from 'react';
 import type { OmopTables } from '../../types';
+import type { ConceptSet } from './concept-set';
 
 export type WidgetType =
   | 'condition'
@@ -22,6 +23,11 @@ export type WidgetType =
   | 'visit_header'
   | 'visit_cost'
   | 'person_demographics'
+  | 'person_card'
+  | 'cohort_count'
+  | 'concept_breakdown'
+  | 'cohort_overlap'
+  | 'cohort_gender'
   | 'person_stats'
   | 'cohort_timeline'
   | 'person_top_concepts'
@@ -70,6 +76,10 @@ export interface WidgetConfig {
     showControls?: boolean;
     conceptIds?: string;
     sourceValue?: string;
+    /** Cohort widgets: one concept set (domain + concepts), or two (A and B) for overlap. */
+    set?: ConceptSet;
+    a?: ConceptSet;
+    b?: ConceptSet;
     /** Executable request template; {{param}} placeholders are filled from live fields. */
     request?: { endpoint: string; method?: 'GET' | 'POST'; body?: string };
   };

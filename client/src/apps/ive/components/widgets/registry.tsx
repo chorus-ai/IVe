@@ -2,6 +2,11 @@ import React from 'react';
 import type { WidgetType, WidgetDefinition, WidgetConfig } from './types';
 import demographics from './demographics/definition';
 import personDemographics from './person-demographics/definition';
+import personCard from './person-card/definition';
+import cohortCount from './cohort-count/definition';
+import conceptBreakdown from './concept-breakdown/definition';
+import cohortOverlap from './cohort-overlap/definition';
+import cohortGender from './cohort-gender/definition';
 import personStats from './person-stats/definition';
 import cohortTimeline from './cohort-timeline/definition';
 import personTopConcepts from './person-top-concepts/definition';
@@ -45,6 +50,11 @@ import visitCost from './visit-cost/definition';
 export const WIDGET_REGISTRY = {
   demographics,
   person_demographics: personDemographics,
+  person_card: personCard,
+  cohort_count: cohortCount,
+  concept_breakdown: conceptBreakdown,
+  cohort_overlap: cohortOverlap,
+  cohort_gender: cohortGender,
   person_stats: personStats,
   cohort_timeline: cohortTimeline,
   person_top_concepts: personTopConcepts,

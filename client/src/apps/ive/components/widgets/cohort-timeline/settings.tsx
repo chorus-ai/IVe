@@ -10,6 +10,8 @@ import type { WidgetSettingsProps } from '../types';
 
 export interface CohortWidgetConfig {
   personId?: number | string;
+  /** Set by the cohort subject view; gates the demo imaging/waveform rows (demoCohorts.ts). */
+  cohortDefinitionId?: string;
   startDate?: string;
   endDate?: string;
   table?: string;
