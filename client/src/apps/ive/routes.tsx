@@ -4,6 +4,7 @@ import IVeLayout from './index';
 import Workspace from './pages/Workspace';
 import Search from './pages/Search';
 import CohortView from './pages/Cohort';
+import CohortBuilder from './pages/CohortBuilder';
 import WaveformView from './pages/Waveform';
 import ImagingView from './pages/Imaging';
 import AgentView from './pages/Agent';
@@ -49,6 +50,7 @@ const iveRoutes = [
   >
     <Route index element={<Search />} />
     <Route path="cohort" element={<CohortView />} />
+    <Route path="cohort/build" element={<CohortBuilder />} />
     <Route path="cohort/:cohortDefinitionId" element={<CohortDetail />} />
     <Route path="cohort/:cohortDefinitionId/subject/:subjectId" element={<CohortDetail />} />
     <Route path="workspace" element={<Workspace />} />
