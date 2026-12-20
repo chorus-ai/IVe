@@ -36,7 +36,6 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
-    "simplebar-react": "^3.2.4",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

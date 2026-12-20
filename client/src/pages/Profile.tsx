@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import Avatar, { genConfig } from "react-nice-avatar";
 import UpdateAvatar from "../common/UpdateAvatar";
+import AuthIcon from "../common/AuthIcon";
 import axios from "axios";
 import { isEqual, object2list } from "../utils/objectFunctions";
 import { useNavigate } from "react-router-dom";
@@ -186,9 +187,7 @@ export default function Profile() {
                   </p>
                   {user.loginType && (
                     <span className="mt-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      <span className="material-symbols-outlined text-[12px]">
-                        verified_user
-                      </span>
+                      <AuthIcon loginType={user.loginType} size={12} />
                       {user.loginType}
                     </span>
                   )}

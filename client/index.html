@@ -20,10 +20,63 @@
                       "background-light": "#f8fafc",
                       "background-dark": "#0b1118",
                       "panel-light": "#ffffff",
-                      "panel-dark": "#101822"
+                      "panel-dark": "#101822",
+                      // SavvyHER research portal (apps/savvyherPortal). Namespaced
+                      // because its palette reuses names like "primary".
+                      "sh": {
+                          "primary": "#b20028",
+                          "primary-container": "#d7263d",
+                          "primary-fixed": "#ffdad9",
+                          "primary-fixed-dim": "#ffb3b2",
+                          "on-primary": "#ffffff",
+                          "on-primary-container": "#fff2f1",
+                          "on-primary-fixed": "#410008",
+                          "on-primary-fixed-variant": "#92001f",
+                          "secondary": "#af3006",
+                          "secondary-container": "#ff683e",
+                          "secondary-fixed": "#ffdbd1",
+                          "secondary-fixed-dim": "#ffb5a0",
+                          "on-secondary": "#ffffff",
+                          "on-secondary-container": "#611400",
+                          "on-secondary-fixed": "#3b0900",
+                          "on-secondary-fixed-variant": "#872000",
+                          "tertiary": "#006359",
+                          "tertiary-container": "#007e72",
+                          "tertiary-fixed": "#89f5e5",
+                          "tertiary-fixed-dim": "#6bd8c9",
+                          "on-tertiary": "#ffffff",
+                          "on-tertiary-container": "#cdfff5",
+                          "on-tertiary-fixed": "#00201c",
+                          "on-tertiary-fixed-variant": "#005048",
+                          "surface": "#fdf8ff",
+                          "background": "#fdf8ff",
+                          "surface-bright": "#fdf8ff",
+                          "surface-container-lowest": "#ffffff",
+                          "surface-container-low": "#f7f1ff",
+                          "surface-container": "#f1ebff",
+                          "surface-container-high": "#ebe5ff",
+                          "surface-container-highest": "#e5deff",
+                          "surface-variant": "#e5deff",
+                          "surface-dim": "#dcd5ff",
+                          "surface-tint": "#bd0a2e",
+                          "on-surface": "#1b163a",
+                          "on-background": "#1b163a",
+                          "on-surface-variant": "#5b403f",
+                          "outline": "#906f6e",
+                          "outline-variant": "#e5deff",
+                          "error": "#ba1a1a",
+                          "error-container": "#ffdad6",
+                          "on-error": "#ffffff",
+                          "on-error-container": "#93000a",
+                          "inverse-surface": "#252b38",
+                          "inverse-on-surface": "#f3f5f8",
+                          "inverse-primary": "#fda4af"
+                      }
                   },
                   fontFamily: {
-                      "sans": ["Inter", "sans-serif"]
+                      "sans": ["Inter", "sans-serif"],
+                      "sh-sans": ["Plus Jakarta Sans", "system-ui", "-apple-system", "sans-serif"],
+                      "sh-display": ["Comfortaa", "system-ui", "sans-serif"]
                   }
               },
           },
@@ -35,27 +88,6 @@
                 @apply bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 antialiased;
             }
         }
-        /* The Tailwind forms plugin rings every bare input/textarea/select on
-           focus. MUI already draws its own outline, so inputs in the MUI apps
-           (cada, m2d) showed two borders. These rules are deliberately
-           unlayered — the plugin's live in @layer base, which any unlayered
-           rule outranks — and are scoped to MUI classes so the Tailwind-based
-           apps (IVe, CADA+) keep their focus rings. */
-        .MuiInputBase-input:focus,
-        .MuiInputBase-input:focus-visible,
-        .MuiSelect-nativeInput:focus,
-        .PrivateSwitchBase-input:focus,
-        .PrivateSwitchBase-input:focus-visible,
-        .MuiCheckbox-root input:focus,
-        .MuiRadio-root input:focus,
-        .MuiSwitch-root input:focus {
-            outline: none;
-            box-shadow: none;
-            border-color: transparent;
-            --tw-ring-shadow: 0 0 #0000;
-            --tw-ring-offset-shadow: 0 0 #0000;
-        }
-
         .custom-scrollbar::-webkit-scrollbar {
             width: 6px;
             height: 6px;

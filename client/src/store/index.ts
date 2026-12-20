@@ -79,9 +79,33 @@ const reducers: { main: typeof mainReducer } & Record<string, Reducer> = {
   ...appReducers,
 };
 
+/**
+ * CADA keeps loaded event files (a 30 s waveform is ~65k numbers) in
+ * `cada.eventContent`. The dev-mode checks would walk them on every action and
+ * DevTools would copy them into every snapshot, so all three skip that path.
+ * The data is plain JSON and never mutated; nothing is lost by skipping it.
+ */
+const EVENT_CONTENT = 'cada.eventContent';
+const hideEventContent = <S,>(state: S): S => {
+  const cada = (state as { cada?: Record<string, unknown> }).cada;
+  if (!cada?.eventContent) return state;
+  return { ...state, cada: { ...cada, eventContent: `<${Object.keys(cada.eventContent).length} files>` } };
+};
+
 export const store = configureStore({
   reducer: reducers,
-  devTools: true,
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      immutableCheck: { ignoredPaths: [EVENT_CONTENT] },
+      serializableCheck: { ignoredPaths: [EVENT_CONTENT], ignoredActionPaths: ['meta.arg', 'meta.baseQueryMeta', 'payload.entry.data'] },
+    }),
+  devTools: {
+    stateSanitizer: hideEventContent,
+    actionSanitizer: (action) => {
+      const payload = (action as { payload?: { entry?: { data?: unknown } } }).payload;
+      return payload?.entry?.data ? { ...action, payload: { ...payload, entry: '<file data>' } } : action;
+    },
+  },
 })
 
 export type RootState = ReturnType<typeof store.getState>

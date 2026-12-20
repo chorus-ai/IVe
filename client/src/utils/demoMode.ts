@@ -7,7 +7,7 @@
  *
  * So requests to our API are refused here, at the network layer, rather than
  * relying on every annotation panel remembering to guard its own fetches. The
- * panels are the legacy components, shared with the authenticated app; this
+ * panels are the custom templates, shared with the authenticated app; this
  * keeps the demo safe without forking them.
  *
  * Demo fixtures are unaffected: they are absolute CDN URLs, not /api paths
