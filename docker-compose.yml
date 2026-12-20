@@ -1,13 +1,15 @@
-# IVe stack: nginx (web) + Express (api). Redis and Orthanc are external and
-# reached through the hosts in .env; the database is SQLite files in
-# ./server/data or an external Postgres.
+# IVe: two containers, web (nginx) and api (Node server).
 #
-#   cp .env.example .env      # fill in DB, Redis, Orthanc, JWT_SECRET
+#   cp .env.example .env          # set JWT_SECRET (openssl rand -hex 32)
+#   mkdir -p server/data
 #   docker compose up -d --build
 #   open http://localhost:8080
 #
-# Synced to the IVe repo root by scripts/sync_downstream.py — edit the copy in
-# docker/ive/ upstream.
+# Databases are SQLite files in ./server/data unless .env points to Postgres.
+# Redis and Orthanc are optional and run outside this file (see .env).
+#
+# Note for maintainers: this file is copied into the IVe repo by
+# scripts/sync_downstream.py. Edit the original in docker/ive/.
 
 name: ive
 
@@ -18,33 +20,32 @@ services:
       target: api
     env_file: .env
     environment:
-      # Pinned to what this repo ships; widening it would mount nothing.
+      # The features included in this repo. Do not change.
       FEATURES: ive,omop,vocab,dicom,waveform
+      # Stops with an error if JWT_SECRET is missing from .env.
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      # In .env, BUCKET_PATH is the HOST folder (mounted below); inside the
-      # container it is always this. The SQLite files live here too, as in
-      # upstream; /api/bucket lists file names, but nothing in this build
-      # serves a bucket file's bytes except WFDB records via /api/waveform.
+      # The data folder as seen inside the container (see volumes below).
+      # In .env, BUCKET_PATH is the folder on your computer instead.
       BUCKET_PATH: /srv/server/data
     extra_hosts:
-      # Lets .env say host.docker.internal for services on the Docker host
-      # (built in on Docker Desktop/Colima, needed explicitly on Linux).
+      # Lets .env use host.docker.internal to reach services running on your
+      # computer, such as Redis or Orthanc. Needed on Linux; harmless elsewhere.
       - "host.docker.internal:host-gateway"
     volumes:
-      # Bucket + SQLite databases (*_DB_STORAGE) in one folder. Read-write
-      # because SQLite writes its journal next to the db file. server/data is
-      # gitignored and dockerignored, so nothing here is committed or baked
-      # into the image.
+      # Your data folder (default ./server/data) holds the SQLite databases and
+      # waveform files. It stays on your computer: it is never committed or
+      # copied into the image, and survives `docker compose down`.
       - ${BUCKET_PATH:-./server/data}:/srv/server/data
     expose:
-      - "8080"
+      - "8080"            # reachable by the web container only, not from outside
     restart: unless-stopped
 
   web:
     build:
       context: .
       target: web
-      # Baked into the client bundle at build time — rebuild after changing.
+      # Written into the website when it is built: rebuild after changing them
+      # (docker compose up -d --build).
       args:
         VITE_APP_NAME: ${VITE_APP_NAME:-IVe}
         VITE_API_DOC: ${VITE_API_DOC:-/docs}
@@ -52,8 +53,8 @@ services:
     environment:
       API_UPSTREAM: http://api:8080
     ports:
-      - "${WEB_PORT:-8080}:80"
+      - "${WEB_PORT:-8080}:80"   # open http://localhost:<WEB_PORT>
     depends_on:
       api:
-        condition: service_healthy
+        condition: service_healthy   # wait until the api is up
     restart: unless-stopped
