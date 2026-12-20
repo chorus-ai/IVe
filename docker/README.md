@@ -78,6 +78,41 @@ nothing in it is committed or built into the image. Put an existing
 `omop.sqlite3` there *before* `docker compose up` to use it; the server only
 creates tables that are missing and never alters existing ones.
 
+### Sample data
+
+To try IVe without your own data, load a public synthetic OMOP sample
+(OHDSI Eunomia) after the stack is up:
+
+```bash
+docker compose exec api python3 /srv/load-sample-data.py   # GiBleed, 2,694 patients
+docker compose restart api
+```
+
+`--dataset synthea27nj` loads a smaller 28-patient set instead; `--zip <file>`
+uses a zip you already downloaded (the default downloads from
+github.com/OHDSI/EunomiaDatasets, so the container needs internet access).
+The script fills `omop.sqlite3`, adds six sample cohorts (the dataset has
+none), and rebuilds the `concepts` search index in `app.sqlite3`. It refuses
+to run on an OMOP database that already has patients unless you pass
+`--force`. SQLite only.
+
+### Your own OMOP data
+
+IVe reads OMOP CDM **5.4** tables: `person`, `observation_period`,
+`visit_occurrence`, `visit_detail`, `condition_occurrence`, `drug_exposure`,
+`procedure_occurrence`, `device_exposure`, `measurement`, `observation`,
+`death`, `note`, `note_nlp`, plus `cohort` and `cohort_definition` for the
+Cohort page. `cohort_definition` uses ATLAS column names (`id`, `name`,
+`description`, `expression_type`, `created_date`), not the CDM ones. IDs must
+fit in a JavaScript number (below 2^53).
+
+Search runs on a `concepts` index in the app database, not on the OMOP
+`concept` table. After loading your data, build it with
+`server/python-scripts/concepts-handler-sqlite.py` (SQLite, needs a
+`vocab.sqlite3` holding the OMOP `concept` table) or
+`server/python-scripts/concepts-handler.py` (Postgres). Both need the
+packages in `server/python-scripts/requirements.txt` on the host.
+
 Back up by copying the files with the stack stopped (`docker compose stop api`)
 — SQLite files copied mid-write can be inconsistent.
 
